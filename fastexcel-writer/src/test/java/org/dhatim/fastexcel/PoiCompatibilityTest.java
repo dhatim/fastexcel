@@ -902,6 +902,33 @@ class PoiCompatibilityTest {
         assertEquals(worksheetName, xws.getSheetName());
     }
 
+    @Test
+    void writesDeclaredWorksheetDimensionAcrossFlushes() throws IOException {
+        byte[] data = writeWorkbook(wb -> {
+            Worksheet sheet = wb.newWorksheet("Streamed");
+            sheet.setDimension(2, 3, 7, 5);
+            assertThrows(IllegalArgumentException.class, () -> sheet.setDimension(0, 0, Worksheet.MAX_ROWS, 5));
+            sheet.value(2, 3, 7);
+            assertDoesNotThrow(sheet::flush);
+            assertThrows(IllegalStateException.class, () -> sheet.setDimension(2, 3, 9, 5));
+            sheet.value(7, 5, 42);
+        });
+
+        try (XSSFWorkbook workbook = new XSSFWorkbook(new ByteArrayInputStream(data))) {
+            XSSFSheet sheet = workbook.getSheetAt(0);
+            assertEquals("D3:F8", sheet.getCTWorksheet().getDimension().getRef());
+            assertEquals(7, sheet.getRow(2).getCell(3).getNumericCellValue());
+            assertEquals(42, sheet.getRow(7).getCell(5).getNumericCellValue());
+        }
+    }
+
+    @Test
+    void usesDefaultWorksheetDimensionWhenUnset() throws IOException {
+        byte[] data = writeWorkbook(wb -> wb.newWorksheet("Default").value(2, 3, 7));
+        try (XSSFWorkbook workbook = new XSSFWorkbook(new ByteArrayInputStream(data))) {
+            assertEquals("A1", workbook.getSheetAt(0).getCTWorksheet().getDimension().getRef());
+        }
+    }
 
     @Test
     void testFreezePaneWithDoubleDigitColumn() throws IOException {
