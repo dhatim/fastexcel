@@ -273,6 +273,8 @@ public class Worksheet implements Closeable {
      */
     private Range autoFilterRange = null;
 
+    private String dimensionRef = "A1";
+
     private Relationships relationships = new Relationships(this);
     /**
      * List of named ranges.
@@ -637,6 +639,26 @@ public class Worksheet implements Closeable {
      */
     public void removeAutoFilter() {
         autoFilterRange = null;
+    }
+
+    /**
+     * Sets the declared range of used cells. The caller supplies the final bounds,
+     * including cells that will be written after the first flush.
+     * Reversed coordinates are reordered as in {@link #range(int, int, int, int)}.
+     * The default reference is {@code A1}.
+     *
+     * @param topRow Zero-based first row.
+     * @param leftColumn Zero-based first column.
+     * @param bottomRow Zero-based last row.
+     * @param rightColumn Zero-based last column.
+     * @throws IllegalArgumentException if a coordinate is outside the worksheet limits.
+     * @throws IllegalStateException if the worksheet header has already been written.
+     */
+    public void setDimension(int topRow, int leftColumn, int bottomRow, int rightColumn) {
+        if (writer != null) {
+            throw new IllegalStateException("Set the worksheet dimension before the first flush.");
+        }
+        dimensionRef = range(topRow, leftColumn, bottomRow, rightColumn).toString();
     }
 
     /**
@@ -1193,7 +1215,7 @@ public class Worksheet implements Closeable {
                 writer.append("/>");
             }
             writer.append("<pageSetUpPr fitToPage=\"" + fitToPage + "\" " + "autoPageBreaks=\"" + autoPageBreaks + "\"/></sheetPr>");
-            writer.append("<dimension ref=\"A1\"/>");
+            writer.append("<dimension ref=\"").append(dimensionRef).append("\"/>");
             writer.append("<sheetViews><sheetView workbookViewId=\"0\"");
             if (!showGridLines) {
                 writer.append(" showGridLines=\"false\"");
