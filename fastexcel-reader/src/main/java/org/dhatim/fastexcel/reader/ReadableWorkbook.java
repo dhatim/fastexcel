@@ -18,8 +18,10 @@ package org.dhatim.fastexcel.reader;
 import javax.xml.stream.XMLStreamException;
 import java.io.*;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
@@ -34,6 +36,7 @@ public class ReadableWorkbook implements Closeable {
 
     private boolean date1904;
     private final List<Sheet> sheets = new ArrayList<>();
+    private List<DefinedName> definedNames = Collections.emptyList();
     private Integer activeTab;
 
     public ReadableWorkbook(File inputFile) throws IOException {
@@ -108,25 +111,70 @@ public class ReadableWorkbook implements Closeable {
         return getSheet(activeTab);
     }
 
+    /**
+     * Returns the workbook's defined names, including worksheet-scoped names.
+     * The list is unmodifiable and follows the order of definitions in the workbook.
+     *
+     * @return the defined names
+     */
+    public List<DefinedName> getDefinedNames() {
+        return definedNames;
+    }
+
     private void readWorkbook(SimpleXmlReader r) throws XMLStreamException {
-        while (r.goTo(() -> r.isStartElement("sheets") || r.isStartElement("workbookPr") ||
-            r.isStartElement("workbookView") || r.isEndElement("workbook"))) {
-            if ("workbookView".equals(r.getLocalName())) {
-                String activeTab = r.getAttribute("activeTab");
-                if (activeTab != null) {
-                    this.activeTab = Integer.parseInt(activeTab);
-                }
-            } else if ("sheets".equals(r.getLocalName())) {
-                r.forEach("sheet", "sheets", this::createSheet);
-            } else if ("workbookPr".equals(r.getLocalName())) {
-                String date1904Value = r.getAttribute("date1904");
-                if(date1904Value != null) {
-                    date1904 = "true".equalsIgnoreCase(date1904Value) || "1".equals(date1904Value);
-                }
-            } else {
-                break;
+        if (!r.goTo("workbook")) {
+            return;
+        }
+        String workbookNamespace = r.getNamespaceURI();
+        while (r.nextTagIsStartElement()) {
+            if (!Objects.equals(workbookNamespace, r.getNamespaceURI())) {
+                r.skipElement();
+                continue;
+            }
+            switch (r.getLocalName()) {
+                case "workbookPr":
+                    String date1904Value = r.getAttribute("date1904");
+                    if (date1904Value != null) {
+                        date1904 = "true".equalsIgnoreCase(date1904Value) || "1".equals(date1904Value);
+                    }
+                    r.skipElement();
+                    break;
+                case "bookViews":
+                    r.forEach("workbookView", "bookViews", this::readWorkbookView);
+                    break;
+                case "sheets":
+                    r.forEach("sheet", "sheets", this::createSheet);
+                    break;
+                case "definedNames":
+                    definedNames = readDefinedNames(r, workbookNamespace);
+                    break;
+                default:
+                    r.skipElement();
             }
         }
+    }
+
+    private void readWorkbookView(SimpleXmlReader r) {
+        Integer viewActiveTab = r.getIntAttribute("activeTab");
+        if (viewActiveTab != null) {
+            activeTab = viewActiveTab;
+        }
+    }
+
+    private static List<DefinedName> readDefinedNames(SimpleXmlReader r, String workbookNamespace) throws XMLStreamException {
+        List<DefinedName> names = new ArrayList<>();
+        while (r.nextTagIsStartElement()) {
+            if (!r.isStartElement("definedName", workbookNamespace)) {
+                r.skipElement();
+                continue;
+            }
+            String name = r.getAttributeRequired("name");
+            String localSheetId = r.getAttribute("localSheetId");
+            Integer sheetIndex = localSheetId == null ? null : Integer.valueOf(localSheetId.trim());
+            String formula = r.getValueUntilEndElement("definedName");
+            names.add(new DefinedName(name, formula, sheetIndex));
+        }
+        return Collections.unmodifiableList(names);
     }
 
     private void createSheet(SimpleXmlReader r) {
