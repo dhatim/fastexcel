@@ -121,7 +121,7 @@ public class ListFormulaDataValidation implements DataValidation {
                 .append("\" error=\"")
                 .appendEscaped(error)
                 .append("\"><formula1>")
-                .append(formula.getExpression())
+                .appendEscaped(formula.getExpression())
                 .append("</formula1></dataValidation>");
     }
 }
