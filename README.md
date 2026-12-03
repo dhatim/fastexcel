@@ -386,6 +386,21 @@ try (InputStream is = ...; ReadableWorkbook wb = new ReadableWorkbook(is)) {
 
 ```
 
+The reader parses worksheet XML sequentially. On OpenJDK, a pipeline such as
+`rows.skip(2).parallel().forEach(...)` can buffer rows and run its callbacks on multiple
+threads. Adding to a shared `ArrayList` from those callbacks can lose values. Use a stream
+collector to gather values in worksheet order. This example skips two header rows and
+collects the numbers in column A.
+
+```java
+try (Stream<Row> rows = sheet.openStream()) {
+    List<BigDecimal> values = rows.skip(2)
+        .map(row -> row.getCellAsNumber(0).orElse(null))
+        .filter(value -> value != null)
+        .collect(Collectors.toList());
+}
+```
+
 You can read all rows to a list with:
 
 ```java
