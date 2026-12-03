@@ -8,6 +8,7 @@ import org.apache.poi.xssf.usermodel.*;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.openxmlformats.schemas.spreadsheetml.x2006.main.CTAutoFilter;
 
 import java.io.ByteArrayInputStream;
@@ -32,6 +33,16 @@ import static org.dhatim.fastexcel.SheetProtectionOption.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 class PoiCompatibilityTest {
+
+    @ParameterizedTest
+    @ValueSource(strings = {"IF(A1<2,\"less\",\"more\")", "A1&\" & \"&A2", "LEN(\"&lt;\")"})
+    void cellFormulaPreservesExpression(String formula) throws IOException {
+        byte[] data = writeWorkbook(wb -> wb.newWorksheet("Formula").formula(0, 0, formula));
+
+        try (XSSFWorkbook workbook = new XSSFWorkbook(new ByteArrayInputStream(data))) {
+            assertThat(workbook.getSheetAt(0).getRow(0).getCell(0).getCellFormula()).isEqualTo(formula);
+        }
+    }
 
     @Test
     void singleWorksheet() throws Exception {
