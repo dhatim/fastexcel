@@ -154,6 +154,23 @@ ws.formula(10, 0, "SUM(A1:A10)");
 ws.formula(10, 0, "SUM(" + ws.range(0, 0, 9, 0).toString() + ")");
 ```
 
+### Dropdown lists
+
+Use a quoted, comma-separated formula for options stored directly in a data validation
+rule. This example adds a Status dropdown to C2:C101 and enables Excel's Stop error alert.
+
+```java
+ws.range(1, 2, 100, 2)
+    .validateWithListByFormula("\"Active,Inactive,Pending\"")
+    .allowBlank(false)
+    .showErrorMessage(true)
+    .errorStyle(DataValidationErrorStyle.STOP);
+```
+
+Use `validateWithList(sourceRange)` when the options are already in worksheet cells,
+including a range on another sheet. For a named range, pass its name to
+`validateWithListByFormula`.
+
 ### Hyperlink 
 
 Insert a hyperlink to a cell or range of cells.

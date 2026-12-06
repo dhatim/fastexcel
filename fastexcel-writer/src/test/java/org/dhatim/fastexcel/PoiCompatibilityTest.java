@@ -522,6 +522,24 @@ class PoiCompatibilityTest {
     }
 
     @Test
+    void listFormulaValidationPreservesDropdownOptionsWithXmlCharacters() throws IOException {
+        String formula = "\"Research & Development,Sales < East\"";
+        byte[] data = writeWorkbook(wb -> {
+            Worksheet sheet = wb.newWorksheet("Entry");
+            sheet.range(1, 2, 5, 2).validateWithListByFormula(formula);
+        });
+
+        try (XSSFWorkbook workbook = new XSSFWorkbook(new ByteArrayInputStream(data))) {
+            assertThat(workbook.getSheetAt(0).getDataValidations()).singleElement().satisfies(validation -> {
+                DataValidationConstraint constraint = validation.getValidationConstraint();
+                assertThat(constraint.getFormula1()).isEqualTo(formula);
+                assertThat(constraint.getExplicitListValues())
+                        .containsExactly("Research & Development", "Sales < East");
+            });
+        }
+    }
+
+    @Test
     void canHideSheet() throws IOException {
 
         byte[] data = writeWorkbook(wb -> {
