@@ -144,6 +144,9 @@ ws.range(0, 0, 0, 10).setName("header");
 
 ### Formulas
 
+Pass the Excel formula directly. Fastexcel escapes it for XML when writing the workbook.
+Remove any XML escaping your code previously applied to the formula.
+
 Note the cells with a formula do not have a value in the generated workbook.
 ```java
 ws.formula(10, 0, "SUM(A1:A10)");

@@ -839,10 +839,12 @@ public class Worksheet implements Closeable {
 
     /**
      * Set the cell formula at the given coordinates.
+     * The expression is escaped for XML when the workbook is written.
+     * Remove any XML escaping your code previously applied to the expression.
      *
      * @param r Zero-based row number.
      * @param c Zero-based column number.
-     * @param expression Cell formula expression.
+     * @param expression Plain Excel formula expression.
      */
     public void formula(int r, int c, String expression) {
         cell(r, c).setFormula(expression);
