@@ -446,6 +446,20 @@ ReadingOptions readingOptions = new ReadingOptions(withCellFormat, cellInErrorIf
 try (ReadableWorkbook wb = new ReadableWorkbook(is, readingOptions)) {
 ```
 
+### Workbook defined names
+
+Use `ReadableWorkbook.getDefinedNames()` to read named ranges and other definitions
+before streaming sheet rows. Each definition includes the stored formula or cell
+reference and, for a local name, the zero-based worksheet index.
+
+```java
+try (ReadableWorkbook wb = new ReadableWorkbook(is)) {
+    for (DefinedName name : wb.getDefinedNames()) {
+        System.out.println(name.getName() + " = " + name.getFormula());
+    }
+}
+```
+
 ## More Information
 ### Reading and Writing of encryption-protected documents
 
