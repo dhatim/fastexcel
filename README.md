@@ -144,12 +144,32 @@ ws.range(0, 0, 0, 10).setName("header");
 
 ### Formulas
 
+Pass the Excel formula directly. Fastexcel escapes it for XML when writing the workbook.
+Remove any XML escaping your code previously applied to the formula.
+
 Note the cells with a formula do not have a value in the generated workbook.
 ```java
 ws.formula(10, 0, "SUM(A1:A10)");
 // With Range.toString():
 ws.formula(10, 0, "SUM(" + ws.range(0, 0, 9, 0).toString() + ")");
 ```
+
+### Dropdown lists
+
+Use a quoted, comma-separated formula for options stored directly in a data validation
+rule. This example adds a Status dropdown to C2:C101 and enables Excel's Stop error alert.
+
+```java
+ws.range(1, 2, 100, 2)
+    .validateWithListByFormula("\"Active,Inactive,Pending\"")
+    .allowBlank(false)
+    .showErrorMessage(true)
+    .errorStyle(DataValidationErrorStyle.STOP);
+```
+
+Use `validateWithList(sourceRange)` when the options are already in worksheet cells,
+including a range on another sheet. For a named range, pass its name to
+`validateWithListByFormula`.
 
 ### Hyperlink 
 
@@ -386,6 +406,21 @@ try (InputStream is = ...; ReadableWorkbook wb = new ReadableWorkbook(is)) {
 
 ```
 
+The reader parses worksheet XML sequentially. On OpenJDK, a pipeline such as
+`rows.skip(2).parallel().forEach(...)` can buffer rows and run its callbacks on multiple
+threads. Adding to a shared `ArrayList` from those callbacks can lose values. Use a stream
+collector to gather values in worksheet order. This example skips two header rows and
+collects the numbers in column A.
+
+```java
+try (Stream<Row> rows = sheet.openStream()) {
+    List<BigDecimal> values = rows.skip(2)
+        .map(row -> row.getCellAsNumber(0).orElse(null))
+        .filter(value -> value != null)
+        .collect(Collectors.toList());
+}
+```
+
 You can read all rows to a list with:
 
 ```java
@@ -409,6 +444,20 @@ boolean cellInErrorIfParseError = true; // If true, cell type is ERROR if it is 
                                         // If false, an exception is throw when there is a parsing error
 ReadingOptions readingOptions = new ReadingOptions(withCellFormat, cellInErrorIfParseError);
 try (ReadableWorkbook wb = new ReadableWorkbook(is, readingOptions)) {
+```
+
+### Workbook defined names
+
+Use `ReadableWorkbook.getDefinedNames()` to read named ranges and other definitions
+before streaming sheet rows. Each definition includes the stored formula or cell
+reference and, for a local name, the zero-based worksheet index.
+
+```java
+try (ReadableWorkbook wb = new ReadableWorkbook(is)) {
+    for (DefinedName name : wb.getDefinedNames()) {
+        System.out.println(name.getName() + " = " + name.getFormula());
+    }
+}
 ```
 
 ## More Information

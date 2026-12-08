@@ -273,6 +273,8 @@ public class Worksheet implements Closeable {
      */
     private Range autoFilterRange = null;
 
+    private String dimensionRef = "A1";
+
     private Relationships relationships = new Relationships(this);
     /**
      * List of named ranges.
@@ -640,6 +642,26 @@ public class Worksheet implements Closeable {
     }
 
     /**
+     * Sets the declared range of used cells. The caller supplies the final bounds,
+     * including cells that will be written after the first flush.
+     * Reversed coordinates are reordered as in {@link #range(int, int, int, int)}.
+     * The default reference is {@code A1}.
+     *
+     * @param topRow Zero-based first row.
+     * @param leftColumn Zero-based first column.
+     * @param bottomRow Zero-based last row.
+     * @param rightColumn Zero-based last column.
+     * @throws IllegalArgumentException if a coordinate is outside the worksheet limits.
+     * @throws IllegalStateException if the worksheet header has already been written.
+     */
+    public void setDimension(int topRow, int leftColumn, int bottomRow, int rightColumn) {
+        if (writer != null) {
+            throw new IllegalStateException("Set the worksheet dimension before the first flush.");
+        }
+        dimensionRef = range(topRow, leftColumn, bottomRow, rightColumn).toString();
+    }
+
+    /**
      * Hash the password.
      * @param password The password to hash.
      * @return The password hash as a hex string (2 bytes)
@@ -817,10 +839,12 @@ public class Worksheet implements Closeable {
 
     /**
      * Set the cell formula at the given coordinates.
+     * The expression is escaped for XML when the workbook is written.
+     * Remove any XML escaping your code previously applied to the expression.
      *
      * @param r Zero-based row number.
      * @param c Zero-based column number.
-     * @param expression Cell formula expression.
+     * @param expression Plain Excel formula expression.
      */
     public void formula(int r, int c, String expression) {
         cell(r, c).setFormula(expression);
@@ -1193,7 +1217,7 @@ public class Worksheet implements Closeable {
                 writer.append("/>");
             }
             writer.append("<pageSetUpPr fitToPage=\"" + fitToPage + "\" " + "autoPageBreaks=\"" + autoPageBreaks + "\"/></sheetPr>");
-            writer.append("<dimension ref=\"A1\"/>");
+            writer.append("<dimension ref=\"").append(dimensionRef).append("\"/>");
             writer.append("<sheetViews><sheetView workbookViewId=\"0\"");
             if (!showGridLines) {
                 writer.append(" showGridLines=\"false\"");

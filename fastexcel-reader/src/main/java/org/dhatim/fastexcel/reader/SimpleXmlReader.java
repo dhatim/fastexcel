@@ -21,6 +21,7 @@ import javax.xml.stream.XMLStreamReader;
 import java.io.Closeable;
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
@@ -54,8 +55,16 @@ class SimpleXmlReader implements Closeable {
         return reader.getLocalName();
     }
 
+    public String getNamespaceURI() {
+        return reader.getNamespaceURI();
+    }
+
     public boolean isStartElement(String elementName) {
         return reader.isStartElement() && elementName.equals(reader.getLocalName());
+    }
+
+    public boolean isStartElement(String elementName, String namespace) {
+        return isStartElement(elementName) && Objects.equals(namespace, getNamespaceURI());
     }
 
     public boolean isEndElement(String elementName) {
@@ -64,6 +73,22 @@ class SimpleXmlReader implements Closeable {
 
     public boolean goTo(String elementName) throws XMLStreamException {
         return goTo(() -> isStartElement(elementName));
+    }
+
+    public boolean nextTagIsStartElement() throws XMLStreamException {
+        return reader.nextTag() == XMLStreamReader.START_ELEMENT;
+    }
+
+    public void skipElement() throws XMLStreamException {
+        int depth = 1;
+        while (depth > 0) {
+            int event = reader.next();
+            if (event == XMLStreamReader.START_ELEMENT) {
+                depth++;
+            } else if (event == XMLStreamReader.END_ELEMENT) {
+                depth--;
+            }
+        }
     }
 
     public String getAttribute(String name) {

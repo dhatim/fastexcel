@@ -159,7 +159,7 @@ public class ListFormulaDataValidation implements DataValidation {
                 .append('"');
         DataValidation.writePromptAttributes(w, showInputMessage, promptTitle, prompt);
         w.append("><formula1>")
-                .append(formula.getExpression())
+                .appendEscaped(formula.getExpression())
                 .append("</formula1></dataValidation>");
     }
 }

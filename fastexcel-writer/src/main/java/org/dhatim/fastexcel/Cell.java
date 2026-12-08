@@ -58,7 +58,8 @@ class Cell implements Ref {
             }
             w.append(">");
             if (value instanceof Formula) {
-                w.append("<f>").append(((Formula) value).getExpression()).append("</f>");
+                String expression = ((Formula) value).getExpression();
+                w.append("<f>").appendEscaped(String.valueOf(expression)).append("</f>");
             } else if (value instanceof RichText) {
                 ((RichText) value).write(w);
             } else if (value instanceof String) {

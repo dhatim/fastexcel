@@ -8,6 +8,7 @@ import org.apache.poi.xssf.usermodel.*;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.openxmlformats.schemas.spreadsheetml.x2006.main.CTAutoFilter;
 
 import java.io.ByteArrayInputStream;
@@ -32,6 +33,16 @@ import static org.dhatim.fastexcel.SheetProtectionOption.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 class PoiCompatibilityTest {
+
+    @ParameterizedTest
+    @ValueSource(strings = {"IF(A1<2,\"less\",\"more\")", "A1&\" & \"&A2", "LEN(\"&lt;\")"})
+    void cellFormulaPreservesExpression(String formula) throws IOException {
+        byte[] data = writeWorkbook(wb -> wb.newWorksheet("Formula").formula(0, 0, formula));
+
+        try (XSSFWorkbook workbook = new XSSFWorkbook(new ByteArrayInputStream(data))) {
+            assertThat(workbook.getSheetAt(0).getRow(0).getCell(0).getCellFormula()).isEqualTo(formula);
+        }
+    }
 
     @Test
     void singleWorksheet() throws Exception {
@@ -511,6 +522,24 @@ class PoiCompatibilityTest {
     }
 
     @Test
+    void listFormulaValidationPreservesDropdownOptionsWithXmlCharacters() throws IOException {
+        String formula = "\"Research & Development,Sales < East\"";
+        byte[] data = writeWorkbook(wb -> {
+            Worksheet sheet = wb.newWorksheet("Entry");
+            sheet.range(1, 2, 5, 2).validateWithListByFormula(formula);
+        });
+
+        try (XSSFWorkbook workbook = new XSSFWorkbook(new ByteArrayInputStream(data))) {
+            assertThat(workbook.getSheetAt(0).getDataValidations()).singleElement().satisfies(validation -> {
+                DataValidationConstraint constraint = validation.getValidationConstraint();
+                assertThat(constraint.getFormula1()).isEqualTo(formula);
+                assertThat(constraint.getExplicitListValues())
+                        .containsExactly("Research & Development", "Sales < East");
+            });
+        }
+    }
+
+    @Test
     void canHideSheet() throws IOException {
 
         byte[] data = writeWorkbook(wb -> {
@@ -902,6 +931,33 @@ class PoiCompatibilityTest {
         assertEquals(worksheetName, xws.getSheetName());
     }
 
+    @Test
+    void writesDeclaredWorksheetDimensionAcrossFlushes() throws IOException {
+        byte[] data = writeWorkbook(wb -> {
+            Worksheet sheet = wb.newWorksheet("Streamed");
+            sheet.setDimension(2, 3, 7, 5);
+            assertThrows(IllegalArgumentException.class, () -> sheet.setDimension(0, 0, Worksheet.MAX_ROWS, 5));
+            sheet.value(2, 3, 7);
+            assertDoesNotThrow(sheet::flush);
+            assertThrows(IllegalStateException.class, () -> sheet.setDimension(2, 3, 9, 5));
+            sheet.value(7, 5, 42);
+        });
+
+        try (XSSFWorkbook workbook = new XSSFWorkbook(new ByteArrayInputStream(data))) {
+            XSSFSheet sheet = workbook.getSheetAt(0);
+            assertEquals("D3:F8", sheet.getCTWorksheet().getDimension().getRef());
+            assertEquals(7, sheet.getRow(2).getCell(3).getNumericCellValue());
+            assertEquals(42, sheet.getRow(7).getCell(5).getNumericCellValue());
+        }
+    }
+
+    @Test
+    void usesDefaultWorksheetDimensionWhenUnset() throws IOException {
+        byte[] data = writeWorkbook(wb -> wb.newWorksheet("Default").value(2, 3, 7));
+        try (XSSFWorkbook workbook = new XSSFWorkbook(new ByteArrayInputStream(data))) {
+            assertEquals("A1", workbook.getSheetAt(0).getCTWorksheet().getDimension().getRef());
+        }
+    }
 
     @Test
     void testFreezePaneWithDoubleDigitColumn() throws IOException {
