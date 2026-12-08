@@ -49,6 +49,53 @@ class DataValidationCompatibilityTest {
             assertThat(validation.getErrorBoxTitle()).isEqualTo(title);
             assertThat(validation.getErrorBoxText()).isEqualTo(message);
             assertThat(validation.getShowErrorBox()).isTrue();
+            assertThat(validation.getPromptBoxTitle()).isNull();
+            assertThat(validation.getPromptBoxText()).isNull();
+            assertThat(validation.getShowPromptBox()).isFalse();
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({"list, true", "list, false", "listFormula, true", "listFormula, false",
+            "custom, true", "custom, false"})
+    void inputPromptsRoundTrip(String type, boolean showInputMessage) throws Exception {
+        String title = "Fruit \"A & B\" <choices>";
+        String prompt = "Enter a green or red fruit.\nChoose Málaga or 🍐.";
+        ByteArrayOutputStream output = new ByteArrayOutputStream();
+        try (Workbook workbook = new Workbook(output, "Test", "1.0")) {
+            Worksheet sheet = workbook.newWorksheet("Sheet1");
+            sheet.value(0, 1, "Apple");
+            sheet.value(1, 1, "Pear");
+            Range target = sheet.range(0, 0, 1, 0);
+            switch (type) {
+                case "list":
+                    target.validateWithList(sheet.range(0, 1, 1, 1))
+                            .promptTitle(title).prompt(prompt).showInputMessage(showInputMessage)
+                            .error("Choose a valid fruit").showErrorMessage(!showInputMessage);
+                    break;
+                case "listFormula":
+                    target.validateWithListByFormula("$B$1:$B$2")
+                            .promptTitle(title).prompt(prompt).showInputMessage(showInputMessage)
+                            .error("Choose a valid fruit").showErrorMessage(!showInputMessage);
+                    break;
+                case "custom":
+                    target.validateWithFormula("LEN(A1)>0")
+                            .promptTitle(title).prompt(prompt).showInputMessage(showInputMessage)
+                            .error("Choose a valid fruit").showErrorMessage(!showInputMessage);
+                    break;
+                default:
+                    throw new IllegalArgumentException(type);
+            }
+        }
+
+        try (XSSFWorkbook workbook = new XSSFWorkbook(new ByteArrayInputStream(output.toByteArray()))) {
+            assertThat(workbook.getSheetAt(0).getDataValidations()).hasSize(1);
+            XSSFDataValidation validation = workbook.getSheetAt(0).getDataValidations().get(0);
+            assertThat(validation.getPromptBoxTitle()).isEqualTo(title);
+            assertThat(validation.getPromptBoxText()).isEqualTo(prompt);
+            assertThat(validation.getShowPromptBox()).isEqualTo(showInputMessage);
+            assertThat(validation.getErrorBoxText()).isEqualTo("Choose a valid fruit");
+            assertThat(validation.getShowErrorBox()).isEqualTo(!showInputMessage);
         }
     }
 }

@@ -12,6 +12,9 @@ public class ListFormulaDataValidation implements DataValidation {
 
     private boolean allowBlank = true;
     private boolean showDropdown = true;
+    private Boolean showInputMessage;
+    private String promptTitle;
+    private String prompt;
     private DataValidationErrorStyle errorStyle = DataValidationErrorStyle.INFORMATION;
     private boolean showErrorMessage = false;
     private String errorTitle;
@@ -48,6 +51,39 @@ public class ListFormulaDataValidation implements DataValidation {
      */
     public ListFormulaDataValidation showDropdown(boolean showDropdown) {
         this.showDropdown = showDropdown;
+        return this;
+    }
+
+    /**
+     * Whether to display the input prompt when a validated cell is selected.
+     *
+     * @param showInputMessage whether to display the prompt
+     * @return this validation
+     */
+    public ListFormulaDataValidation showInputMessage(boolean showInputMessage) {
+        this.showInputMessage = showInputMessage;
+        return this;
+    }
+
+    /**
+     * Set the title of the input prompt.
+     *
+     * @param promptTitle the prompt title, or {@code null} to omit it
+     * @return this validation
+     */
+    public ListFormulaDataValidation promptTitle(String promptTitle) {
+        this.promptTitle = promptTitle;
+        return this;
+    }
+
+    /**
+     * Set the message shown in the input prompt.
+     *
+     * @param prompt the prompt text, or {@code null} to omit it
+     * @return this validation
+     */
+    public ListFormulaDataValidation prompt(String prompt) {
+        this.prompt = prompt;
         return this;
     }
 
@@ -120,7 +156,9 @@ public class ListFormulaDataValidation implements DataValidation {
                 .appendEscaped(errorTitle)
                 .append("\" error=\"")
                 .appendEscaped(error)
-                .append("\"><formula1>")
+                .append('"');
+        DataValidation.writePromptAttributes(w, showInputMessage, promptTitle, prompt);
+        w.append("><formula1>")
                 .appendEscaped(formula.getExpression())
                 .append("</formula1></dataValidation>");
     }
