@@ -331,6 +331,16 @@ public class Worksheet implements Closeable {
     }
 
     /**
+     * Get worksheet name as written in a formula reference: in single quotes,
+     * with each single quote in the name doubled.
+     *
+     * @return Quoted worksheet name, ex: 'O''Brien'
+     */
+    String getQuotedName() {
+        return '\'' + name.replace("'", "''") + '\'';
+    }
+
+    /**
      * Get repeating rows defined for the print setup.
      *
      * @return List representing a range of rows to be repeated

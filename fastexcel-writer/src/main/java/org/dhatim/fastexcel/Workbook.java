@@ -388,7 +388,7 @@ public class Workbook implements Closeable {
                         if (i > 0) {
                             w.append(",");
                         }
-                        w.append("'").appendEscaped(ws.getName()).append("'!").append(repeatingColsAndRows.get(i).toString());
+                        w.appendEscaped(ws.getQuotedName()).append('!').append(repeatingColsAndRows.get(i).toString());
                     }
                     w.append("</definedName>");
                 }
@@ -405,9 +405,9 @@ public class Workbook implements Closeable {
 
                     w.append(" name=\"")
                      .append(rangeName)
-                     .append("\" vbProcedure=\"false\">'")
-                     .appendEscaped(ws.getName())
-                     .append("'!")
+                     .append("\" vbProcedure=\"false\">")
+                     .appendEscaped(ws.getQuotedName())
+                     .append('!')
                      .append(range.toAbsoluteString())
                      .append("</definedName>");
                 }
@@ -415,9 +415,9 @@ public class Workbook implements Closeable {
                 if (af != null) {
                     w.append("<definedName function=\"false\" hidden=\"true\" localSheetId=\"")
                      .append(worksheetIndex)
-                     .append("\" name=\"_xlnm._FilterDatabase\" vbProcedure=\"false\">'")
-                     .appendEscaped(ws.getName())
-                     .append("'!")
+                     .append("\" name=\"_xlnm._FilterDatabase\" vbProcedure=\"false\">")
+                     .appendEscaped(ws.getQuotedName())
+                     .append('!')
                      .append(af.toAbsoluteString())
                      .append("</definedName>");
                 }

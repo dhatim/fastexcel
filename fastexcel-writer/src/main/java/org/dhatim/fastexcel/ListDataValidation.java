@@ -158,9 +158,9 @@ public class ListDataValidation implements DataValidation {
                 .appendEscaped(error)
                 .append('"');
         DataValidation.writePromptAttributes(w, showInputMessage, promptTitle, prompt);
-        w.append("><formula1>'")
-                .appendEscaped(listRange.getWorksheet().getName())
-                .append("'!")
+        w.append("><formula1>")
+                .appendEscaped(listRange.getWorksheet().getQuotedName())
+                .append('!')
                 .append(listRange.toAbsoluteString())
                 .append("</formula1></dataValidation>");
     }
