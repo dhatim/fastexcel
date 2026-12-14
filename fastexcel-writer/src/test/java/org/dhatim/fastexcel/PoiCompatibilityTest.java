@@ -932,6 +932,32 @@ class PoiCompatibilityTest {
     }
 
     @Test
+    void checkWorksheetNameWithApostropheInReferences() throws Exception {
+        String worksheetName = "O'Brien";
+        byte[] data = writeWorkbook(wb -> {
+            Worksheet main = wb.newWorksheet("Main");
+            Worksheet ws = wb.newWorksheet(worksheetName);
+            ws.value(0, 0, "a");
+            ws.value(1, 0, "b");
+            Range listRange = ws.range(0, 0, 1, 0);
+            main.range(0, 0, 10, 0).validateWithList(listRange);
+            ws.addNamedRange(listRange, "Values");
+            ws.setAutoFilter(0, 0, 1, 0);
+            ws.repeatCols(0);
+            ws.repeatRows(0);
+        });
+        // Check generated workbook with Apache POI
+        XSSFWorkbook xwb = new XSSFWorkbook(new ByteArrayInputStream(data));
+        XSSFSheet xws = xwb.getSheet(worksheetName);
+        assertEquals("'O''Brien'!$A$1:$A$2", xwb.getName("Values").getRefersToFormula());
+        assertEquals("'O''Brien'!$A$1:$A$2", xwb.getName("_xlnm._FilterDatabase").getRefersToFormula());
+        assertEquals("1:1", xws.getRepeatingRows().formatAsString());
+        assertEquals("A:A", xws.getRepeatingColumns().formatAsString());
+        XSSFDataValidation dataValidation = xwb.getSheet("Main").getDataValidations().get(0);
+        assertEquals("'O''Brien'!$A$1:$A$2", dataValidation.getValidationConstraint().getFormula1());
+    }
+
+    @Test
     void writesDeclaredWorksheetDimensionAcrossFlushes() throws IOException {
         byte[] data = writeWorkbook(wb -> {
             Worksheet sheet = wb.newWorksheet("Streamed");
