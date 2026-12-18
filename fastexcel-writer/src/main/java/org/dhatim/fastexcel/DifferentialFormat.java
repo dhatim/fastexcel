@@ -70,7 +70,7 @@ public class DifferentialFormat {
     void write(Writer w) throws IOException {
         w.append("<dxf>");
         if (valueFormatting != null) {
-            w.append("<numFmt numFmtId=\"").append(numFmtId).append("\" formatCode=\"").append(valueFormatting).append("\"/>");
+            w.append("<numFmt numFmtId=\"").append(numFmtId).append("\" formatCode=\"").append(XmlEscapeHelper.escape(valueFormatting)).append("\"/>");
         }
         if (font != null) {
             font.write(w);
