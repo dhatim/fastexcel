@@ -171,6 +171,21 @@ Use `validateWithList(sourceRange)` when the options are already in worksheet ce
 including a range on another sheet. For a named range, pass its name to
 `validateWithListByFormula`.
 
+### Numeric validation
+
+Add inclusive bounds to whole-number or decimal inputs. To reject an out-of-range
+entry in Excel, enable the error alert with the Stop style:
+
+```java
+ws.range(1, 2, 100, 2)
+    .validateWithWholeNumberRange(1, 100)
+    .allowBlank(false)
+    .showErrorMessage(true)
+    .errorStyle(DataValidationErrorStyle.STOP);
+ws.range(1, 3, 100, 3)
+    .validateWithDecimalRange(new java.math.BigDecimal("-0.25"), new java.math.BigDecimal("1.25"));
+```
+
 ### Hyperlink 
 
 Insert a hyperlink to a cell or range of cells.
