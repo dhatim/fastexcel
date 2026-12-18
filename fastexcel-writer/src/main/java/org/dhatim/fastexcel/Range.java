@@ -15,6 +15,7 @@
  */
 package org.dhatim.fastexcel;
 
+import java.math.BigDecimal;
 import java.util.*;
 import java.util.stream.IntStream;
 
@@ -230,6 +231,36 @@ public class Range implements Ref {
         CustomDataValidation customDataValidation = new CustomDataValidation(this, new Formula(formula));
         worksheet.addValidation(customDataValidation);
         return customDataValidation;
+    }
+
+    /**
+     * Add a validation accepting whole numbers between two inclusive bounds.
+     *
+     * @param minimum Lower bound.
+     * @param maximum Upper bound.
+     * @return The numeric validation rule.
+     * @throws IllegalArgumentException If the minimum exceeds the maximum.
+     */
+    public NumericDataValidation validateWithWholeNumberRange(long minimum, long maximum) {
+        return addNumericValidation("whole", BigDecimal.valueOf(minimum), BigDecimal.valueOf(maximum));
+    }
+
+    /**
+     * Add a validation accepting decimal numbers between two inclusive bounds.
+     *
+     * @param minimum Lower bound.
+     * @param maximum Upper bound.
+     * @return The numeric validation rule.
+     * @throws IllegalArgumentException If the minimum exceeds the maximum.
+     */
+    public NumericDataValidation validateWithDecimalRange(BigDecimal minimum, BigDecimal maximum) {
+        return addNumericValidation("decimal", minimum, maximum);
+    }
+
+    private NumericDataValidation addNumericValidation(String type, BigDecimal minimum, BigDecimal maximum) {
+        NumericDataValidation validation = new NumericDataValidation(this, type, minimum, maximum);
+        worksheet.addValidation(validation);
+        return validation;
     }
 
     /**
