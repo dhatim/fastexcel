@@ -81,6 +81,18 @@ class MalformedSharedReferencesTest {
         }
     }
 
+    @Test
+    void skipsAnIndentedEmptyInlineStringWhenFindingTheFirstValue() throws Exception {
+        String cells = "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is>\r\n  <t/>\r\n</is></c>"
+                + "<c r=\"B1\" t=\"inlineStr\"><is><t>name</t></is></c></row>";
+        try (ReadableWorkbook workbook = workbook(cells, "")) {
+            Row row = workbook.getFirstSheet().read().get(0);
+            assertEquals(1, row.getFirstNonEmptyCell().get().getColumnIndex());
+            assertEquals("", row.getCellText(0));
+            assertEquals("", row.getCellRawValue(0).get());
+        }
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"", " si=\"7\""})
     void rejectsSharedFormulaWithoutBase(String index) throws Exception {
