@@ -348,7 +348,7 @@ class RowSpliterator implements Spliterator<Row> {
         String rawValue = null;
         while (r.goTo(() -> r.isStartElement("is") || r.isEndElement("c") || r.isStartElement("f"))) {
             if ("is".equals(r.getLocalName())) {
-                rawValue = r.getValueUntilEndElement("is");
+                rawValue = SST.readStringItem(r);
                 value = rawValue;
             } else if ("f".equals(r.getLocalName())) {
                 formula = r.getValueUntilEndElement("f");

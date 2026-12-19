@@ -67,6 +67,21 @@ class MalformedSharedReferencesTest {
     }
 
     @ParameterizedTest
+    @ValueSource(strings = {"<t>漢字</t>", "<r><t>漢</t></r>\r\n  <r><t>字</t></r>"})
+    void readsTheSameTextFromSharedAndInlineStrings(String text) throws Exception {
+        String item = text + "<rPh sb=\"0\" eb=\"2\"><t>カンジ</t></rPh>";
+        String cells = "<row r=\"1\"><c r=\"A1\" t=\"s\"><v>0</v></c>"
+                + "<c r=\"B1\" t=\"inlineStr\"><is>" + item + "</is></c>"
+                + "<c r=\"C1\" t=\"inlineStr\"><is><t xml:space=\"preserve\"> tail </t></is></c></row>";
+        try (ReadableWorkbook workbook = workbook(cells, "<si>" + item + "</si>")) {
+            Row row = workbook.getFirstSheet().read().get(0);
+            assertEquals("漢字", row.getCell(0).asString());
+            assertEquals("漢字", row.getCell(1).asString());
+            assertEquals(" tail ", row.getCell(2).asString());
+        }
+    }
+
+    @ParameterizedTest
     @ValueSource(strings = {"", " si=\"7\""})
     void rejectsSharedFormulaWithoutBase(String index) throws Exception {
         String cells = "<row r=\"1\"><c r=\"A1\"><f t=\"shared\"" + index + "/></c></row>";
