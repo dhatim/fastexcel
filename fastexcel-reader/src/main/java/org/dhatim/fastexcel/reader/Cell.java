@@ -91,18 +91,14 @@ public class Cell {
     }
 
     /**
-     * Returns a date-time interpretation of a numerical cell.
-     * @return LocalDateTime or null if the cell is empty
-     * @throws ExcelReaderException is the cell if not of numerical type or empty
+     * Interprets a stored number or cached numeric formula result as an Excel date-time.
+     *
+     * @return date-time value, or null for an empty cell
+     * @throws ExcelReaderException if the cell has no numeric value and is not empty
      */
     public LocalDateTime asDate() {
-        if (type == CellType.NUMBER || type == CellType.FORMULA) {
-            return convertToDate(Double.parseDouble(rawValue));
-        } else if (type == CellType.EMPTY) {
-            return null;
-        } else {
-            throw new ExcelReaderException("Wrong cell type " + type + " for date value");
-        }
+        BigDecimal number = asNumber();
+        return number == null ? null : convertToDate(number.doubleValue());
     }
 
     private LocalDateTime convertToDate(double value) {
