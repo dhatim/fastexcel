@@ -47,7 +47,7 @@ class RowSpliterator implements Spliterator<Row> {
     private final LinkedHashMap<CellRangeAddress, String> activeArrayFormula = new LinkedHashMap<>();
     private int arrayFormulaRow = -1;
     private int rowCapacity = 16;
-    private int trackedRowIndex = 0;
+    private int rowNumber = 0;
 
     public RowSpliterator(ReadableWorkbook workbook, Sheet sheet, InputStream inputStream) throws XMLStreamException {
         this.workbook = workbook;
@@ -118,7 +118,7 @@ class RowSpliterator implements Spliterator<Row> {
         }
 
         int trackedColIndex = 0;
-        int rowIndex = getRowIndexWithFallback(trackedRowIndex);
+        rowNumber = getRowNumberWithFallback(rowNumber + 1);
         String hiddenAttribute = r.getAttribute("hidden");
         boolean isHidden = "1".equals(hiddenAttribute) || "true".equals(hiddenAttribute);
 
@@ -139,14 +139,13 @@ class RowSpliterator implements Spliterator<Row> {
             cells.set(addr.getColumn(), cell);
             physicalCellCount++;
         }
-        trackedRowIndex++;
         rowCapacity = Math.max(rowCapacity, cells.size());
-        return new Row(rowIndex, physicalCellCount, cells, isHidden);
+        return new Row(rowNumber, physicalCellCount, cells, isHidden);
     }
 
-    private int getRowIndexWithFallback(int fallbackRowIndex) {
-        Integer rowIndexOrNull = r.getIntAttribute("r");
-        return rowIndexOrNull != null ? rowIndexOrNull : fallbackRowIndex;
+    private int getRowNumberWithFallback(int fallbackRowNumber) {
+        Integer rowNumberOrNull = r.getIntAttribute("r");
+        return rowNumberOrNull != null ? rowNumberOrNull : fallbackRowNumber;
     }
 
     private CellAddress getCellAddressWithFallback(int trackedColIndex, int trackedRowIndex) {
@@ -157,7 +156,7 @@ class RowSpliterator implements Spliterator<Row> {
     }
 
     private Cell parseCell(int trackedColIndex) throws XMLStreamException {
-        CellAddress addr = getCellAddressWithFallback(trackedColIndex, trackedRowIndex);
+        CellAddress addr = getCellAddressWithFallback(trackedColIndex, rowNumber - 1);
         String type = r.getOptionalAttribute("t").orElse("n");
         String styleString = r.getAttribute("s");
         String formatId = null;
