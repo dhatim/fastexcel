@@ -1,6 +1,7 @@
 package org.dhatim.fastexcel;
 
 import java.util.Comparator;
+import java.util.Objects;
 
 import static org.dhatim.fastexcel.CellAddress.convertNumToColString;
 
@@ -41,5 +42,10 @@ class Location implements Comparable<Location>, Ref {
             }
         }
         return false;
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(row, col);
     }
 }
