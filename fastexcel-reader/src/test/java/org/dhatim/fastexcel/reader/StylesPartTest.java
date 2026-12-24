@@ -23,6 +23,16 @@ class StylesPartTest {
         assertThat(cell.getDataFormatString()).isNull();
     }
 
+    @Test
+    void differentialFormatDoesNotReplaceCellFormat() throws IOException {
+        Cell cell = readFirstCell("<c r=\"A1\" s=\"0\"><v>42</v></c>",
+                "<numFmts count=\"1\"><numFmt numFmtId=\"164\" formatCode=\"0.000\"/></numFmts>"
+                        + "<cellXfs count=\"1\"><xf numFmtId=\"164\"/></cellXfs>"
+                        + "<dxfs count=\"1\"><dxf><numFmt numFmtId=\"164\" formatCode=\"yyyy\"/></dxf></dxfs>");
+        assertThat(cell.getDataFormatId()).isEqualTo(164);
+        assertThat(cell.getDataFormatString()).isEqualTo("0.000");
+    }
+
     private static Cell readFirstCell(String cell, String styles) throws IOException {
         byte[] xlsx = workbook(cell, styles);
         try (ReadableWorkbook workbook = new ReadableWorkbook(new ByteArrayInputStream(xlsx),
