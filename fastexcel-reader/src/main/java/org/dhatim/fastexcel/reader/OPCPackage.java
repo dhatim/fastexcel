@@ -78,7 +78,8 @@ class OPCPackage implements AutoCloseable {
         try {
             this.zip = zip;
             this.parts = extractPartEntriesFromContentTypes();
-            if (withFormat) {
+            // the styles part is optional
+            if (withFormat && parts.style != null) {
                 this.formatIdList = extractFormat(parts.style);
             } else {
                 this.formatIdList = Collections.emptyList();
