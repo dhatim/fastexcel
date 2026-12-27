@@ -1328,8 +1328,8 @@ public class Worksheet implements Closeable {
      * @param row Cells in the row.
      * @throws IOException If an I/O error occurs.
      */
-    private static void writeRow(Writer w, int r, boolean isHidden, boolean isCollapsed, byte groupLevel,
-                                 Double rowHeight, Cell... row) throws IOException {
+    private void writeRow(Writer w, int r, boolean isHidden, boolean isCollapsed, byte groupLevel,
+                          Double rowHeight, Cell... row) throws IOException {
         w.append("<row r=\"").append(r + 1).append("\"");
         if (isHidden) {
             w.append(" hidden=\"true\"");
@@ -1352,7 +1352,8 @@ public class Worksheet implements Closeable {
         if (null!=row) {
             for (int c = 0; c < row.length; ++c) {
                 if (row[c] != null) {
-                    row[c].write(w, r, c);
+                    Column column = colStyles.get(c);
+                    row[c].write(w, r, c, column == null ? 0 : column.getStyle());
                 }
             }
         }

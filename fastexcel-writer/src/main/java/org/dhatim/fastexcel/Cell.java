@@ -45,13 +45,16 @@ class Cell implements Ref {
      * @param w Output writer.
      * @param r Zero-based row number.
      * @param c Zero-based column number.
+     * @param columnStyle Cached style index of the column, used if the cell has no style of its own.
      * @throws IOException If an I/O error occurs.
      */
-    void write(Writer w, int r, int c) throws IOException {
+    void write(Writer w, int r, int c, int columnStyle) throws IOException {
         if (value != null || style != 0) {
             w.append("<c r=\"").append(convertNumToColString(c)).append(r + 1).append('\"');
-            if (style != 0) {
-                w.append(" s=\"").append(style).append('\"');
+            // Excel ignores the column's style for cells present in the sheet, so the cell has to carry it
+            final int cellStyle = style != 0 ? style : columnStyle;
+            if (cellStyle != 0) {
+                w.append(" s=\"").append(cellStyle).append('\"');
             }
             if (value != null && !(value instanceof Formula)) {
                 w.append(" t=\"").append(getCellType(value)).append('\"');

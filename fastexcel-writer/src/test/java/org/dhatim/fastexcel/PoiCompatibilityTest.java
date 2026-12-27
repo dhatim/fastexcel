@@ -1038,4 +1038,32 @@ class PoiCompatibilityTest {
         assertEquals("plain aplain b", cell.getRichStringCellValue().getString());
     }
 
+    @Test
+    void cellsWithoutOwnStyleCarryTheColumnStyle() throws IOException {
+        byte[] data = writeWorkbook(wb -> {
+            Worksheet ws = wb.newWorksheet("Sheet1");
+            ws.style(0).format("#,##0.00").set();
+            ws.style(1).format("yyyy/mm/dd").set();
+            ws.value(0, 0, 1234.5);
+            ws.value(0, 1, LocalDate.of(2026, 1, 2));
+            ws.style(1, 0).format("0%").set();
+            ws.value(1, 0, 0.5);
+            ws.value(0, 2, 7);
+        });
+
+        try (XSSFWorkbook workbook = new XSSFWorkbook(new ByteArrayInputStream(data))) {
+            XSSFSheet sheet = workbook.getSheetAt(0);
+            // Excel reads only the cell's own style index, while POI would fall back to the column's
+            assertThat(ownFormat(workbook, sheet.getRow(0).getCell(0))).isEqualTo("#,##0.00");
+            assertThat(ownFormat(workbook, sheet.getRow(0).getCell(1))).isEqualTo("yyyy/mm/dd");
+            assertThat(ownFormat(workbook, sheet.getRow(1).getCell(0))).isEqualTo("0%");
+            assertThat(sheet.getRow(0).getCell(2).getCTCell().isSetS()).isFalse();
+        }
+    }
+
+    private static String ownFormat(XSSFWorkbook workbook, XSSFCell cell) {
+        assertThat(cell.getCTCell().isSetS()).isTrue();
+        return workbook.getCellStyleAt((int) cell.getCTCell().getS()).getDataFormatString();
+    }
+
 }
