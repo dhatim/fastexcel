@@ -25,16 +25,18 @@ public class Sheet {
     private final ReadableWorkbook workbook;
     private final int index;
     private final String id;
+    private final boolean strictRelationship;
     private final String stableId;
     private final String name;
     private final SheetVisibility visibility;
     private List<CellRangeAddress> mergedCells;
 
     Sheet(ReadableWorkbook workbook, int index, String id, String stableId,
-          String name, SheetVisibility visibility) {
+          String name, SheetVisibility visibility, boolean strictRelationship) {
         this.workbook = workbook;
         this.index = index;
         this.id = id;
+        this.strictRelationship = strictRelationship;
         this.stableId = stableId;
         this.name = name;
         this.visibility = visibility;
@@ -46,6 +48,10 @@ public class Sheet {
 
     public String getId() {
         return id;
+    }
+
+    boolean hasStrictRelationship() {
+        return strictRelationship;
     }
 
     public String getStableId() {

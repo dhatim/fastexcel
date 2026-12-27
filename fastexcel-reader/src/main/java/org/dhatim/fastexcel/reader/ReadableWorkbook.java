@@ -30,6 +30,12 @@ import static org.dhatim.fastexcel.reader.DefaultXMLInputFactory.factory;
 
 public class ReadableWorkbook implements Closeable {
 
+    private static final String STRICT_WORKBOOK = "http://purl.oclc.org/ooxml/spreadsheetml/main";
+    private static final String STRICT_RELATIONSHIPS = "http://purl.oclc.org/ooxml/officeDocument/relationships";
+    private static final String TRANSITIONAL_RELATIONSHIPS = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+    private static final String STRICT_MESSAGE = "Strict OOXML sheet relationships are not supported. "
+            + "Save the workbook in Transitional (.xlsx) format.";
+
     private final OPCPackage pkg;
     private final SST sst;
     private final ReadingOptions readingOptions;
@@ -65,18 +71,29 @@ public class ReadableWorkbook implements Closeable {
 
     private ReadableWorkbook(OPCPackage pkg, ReadingOptions readingOptions) throws IOException {
 
+        this.pkg = pkg;
         try {
-            this.pkg = pkg;
             sst = SST.fromInputStream(pkg.getSharedStrings());
+            try (SimpleXmlReader workbookReader = new SimpleXmlReader(factory, pkg.getWorkbookContent())) {
+                readWorkbook(workbookReader);
+            }
         } catch (XMLStreamException e) {
-            throw new ExcelReaderException(e);
-        }
-        try (SimpleXmlReader workbookReader = new SimpleXmlReader(factory, pkg.getWorkbookContent())) {
-            readWorkbook(workbookReader);
-        } catch (XMLStreamException e) {
-            throw new ExcelReaderException(e);
+            ExcelReaderException failure = new ExcelReaderException(e);
+            closeAfterFailure(failure);
+            throw failure;
+        } catch (IOException | RuntimeException e) {
+            closeAfterFailure(e);
+            throw e;
         }
         this.readingOptions = readingOptions;
+    }
+
+    private void closeAfterFailure(Exception failure) {
+        try {
+            pkg.close();
+        } catch (IOException | RuntimeException closeFailure) {
+            failure.addSuppressed(closeFailure);
+        }
     }
 
     @Override
@@ -152,6 +169,11 @@ public class ReadableWorkbook implements Closeable {
                     r.skipElement();
             }
         }
+        // Don't reject a mixed workbook that may still have readable sheets.
+        if (STRICT_WORKBOOK.equals(workbookNamespace) && !sheets.isEmpty()
+                && sheets.stream().allMatch(Sheet::hasStrictRelationship)) {
+            throw new ExcelReaderException(STRICT_MESSAGE);
+        }
     }
 
     private void readWorkbookView(SimpleXmlReader r) {
@@ -179,7 +201,8 @@ public class ReadableWorkbook implements Closeable {
 
     private void createSheet(SimpleXmlReader r) {
         String name = r.getAttribute("name");
-        String id = r.getAttribute("http://schemas.openxmlformats.org/officeDocument/2006/relationships", "id");
+        String id = r.getAttribute(TRANSITIONAL_RELATIONSHIPS, "id");
+        boolean strictRelationship = id == null && r.getAttribute(STRICT_RELATIONSHIPS, "id") != null;
         String stableId = r.getAttribute("sheetId");
         SheetVisibility sheetVisibility;
         if ("veryHidden".equals(r.getAttribute("state"))) {
@@ -190,10 +213,14 @@ public class ReadableWorkbook implements Closeable {
             sheetVisibility = SheetVisibility.VISIBLE;
         }
         int index = sheets.size();
-        sheets.add(new Sheet(this, index, id, stableId, name, sheetVisibility));
+        sheets.add(new Sheet(this, index, id, stableId, name, sheetVisibility, strictRelationship));
     }
 
     Stream<Row> openStream(Sheet sheet) throws IOException {
+        if (sheet.hasStrictRelationship()) {
+            String name = sheet.getName() == null ? "" : " '" + sheet.getName() + "'";
+            throw new ExcelReaderException("Sheet#" + sheet.getIndex() + name + ": " + STRICT_MESSAGE);
+        }
         try {
             InputStream inputStream = pkg.getSheetContent(sheet);
             Stream<Row> stream = StreamSupport.stream(new RowSpliterator(this, sheet, inputStream), false);
