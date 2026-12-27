@@ -97,7 +97,10 @@ public class Cell {
      */
     public LocalDateTime asDate() {
         if (type == CellType.NUMBER || type == CellType.FORMULA) {
-            return convertToDate(Double.parseDouble(rawValue));
+            // the raw value of a date cell is ISO 8601 text, its value is the serial number
+            return convertToDate(value instanceof BigDecimal
+                    ? ((BigDecimal) value).doubleValue()
+                    : Double.parseDouble(rawValue));
         } else if (type == CellType.EMPTY) {
             return null;
         } else {

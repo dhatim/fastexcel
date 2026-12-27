@@ -19,6 +19,13 @@ import static org.dhatim.fastexcel.reader.DefaultXMLInputFactory.factory;
 
 import java.io.InputStream;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -182,7 +189,7 @@ class RowSpliterator implements Spliterator<Row> {
     private Cell parseOther(CellAddress addr, String type, String dataFormatId, String dataFormatString)
             throws XMLStreamException {
         CellType definedType = parseType(type);
-        Function<String, ?> parser = getParserForType(definedType);
+        Function<String, ?> parser = "d".equals(type) ? this::parseIsoDate : getParserForType(definedType);
 
         Object value = null;
         String formula = null;
@@ -393,6 +400,7 @@ class RowSpliterator implements Spliterator<Row> {
             case "e":
                 return CellType.ERROR;
             case "n":
+            case "d":
                 return CellType.NUMBER;
             case "str":
                 return CellType.FORMULA;
@@ -422,6 +430,48 @@ class RowSpliterator implements Spliterator<Row> {
         } catch (NumberFormatException e) {
             throw new ExcelReaderException("Cannot parse number : " + s, e);
         }
+    }
+
+    /**
+     * Converts the ISO 8601 value of a date cell to the serial number that a numeric date cell holds.
+     */
+    private BigDecimal parseIsoDate(String s) {
+        LocalDate date = null;
+        LocalTime time = LocalTime.MIDNIGHT;
+        try {
+            if (s.indexOf('T') >= 0) {
+                LocalDateTime dateTime = LocalDateTime.parse(s, DateTimeFormatter.ISO_DATE_TIME);
+                date = dateTime.toLocalDate();
+                time = dateTime.toLocalTime();
+            } else if (s.indexOf(':') >= 0) {
+                time = LocalTime.parse(s, DateTimeFormatter.ISO_TIME);
+            } else {
+                date = LocalDate.parse(s, DateTimeFormatter.ISO_DATE);
+            }
+        } catch (DateTimeParseException e) {
+            throw new ExcelReaderException("Cannot parse date : " + s, e);
+        }
+
+        long days = 0;
+        if (date != null) {
+            LocalDate epoch;
+            if (workbook.isDate1904()) {
+                epoch = LocalDate.of(1904, 1, 1);
+            } else if (date.isBefore(LocalDate.of(1900, 3, 1))) {
+                epoch = LocalDate.of(1899, 12, 31);
+            } else {
+                // Excel counts 2/29/1900, which does not exist
+                epoch = LocalDate.of(1899, 12, 30);
+            }
+            days = ChronoUnit.DAYS.between(epoch, date);
+        }
+
+        BigDecimal serial = BigDecimal.valueOf(days);
+        if (time.equals(LocalTime.MIDNIGHT)) {
+            return serial;
+        }
+        return serial.add(BigDecimal.valueOf(time.toNanoOfDay())
+                .divide(BigDecimal.valueOf(ChronoUnit.DAYS.getDuration().toNanos()), 15, RoundingMode.HALF_UP));
     }
 
     private static Boolean parseBoolean(String s) {
