@@ -1038,4 +1038,21 @@ class PoiCompatibilityTest {
         assertEquals("plain aplain b", cell.getRichStringCellValue().getString());
     }
 
+    @Test
+    void textLookingLikeAnEscapeIsKept() throws IOException {
+        String text = "_x0041_ a_x000D__x000a_b _x005F_";
+        byte[] data = writeWorkbook(wb -> {
+            Worksheet ws = wb.newWorksheet("Worksheet 1");
+            ws.value(0, 0, text);
+            ws.inlineString(0, 1, text);
+            ws.inlineString(0, 2, RichText.builder().run(text).bold().end().build());
+        });
+
+        try (XSSFWorkbook xwb = new XSSFWorkbook(new ByteArrayInputStream(data))) {
+            XSSFRow row = xwb.getSheetAt(0).getRow(0);
+            for (int c = 0; c < 3; c++) {
+                assertThat(row.getCell(c).getStringCellValue()).isEqualTo(text);
+            }
+        }
+    }
 }

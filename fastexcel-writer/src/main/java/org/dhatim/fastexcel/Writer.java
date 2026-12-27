@@ -16,6 +16,7 @@
 package org.dhatim.fastexcel;
 
 import java.io.IOException;
+import java.util.regex.Pattern;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 
@@ -23,6 +24,8 @@ import java.nio.charset.StandardCharsets;
  * Writer for XML files.
  */
 class Writer {
+
+    private static final Pattern XSTRING_ESCAPE = Pattern.compile("_(?=x[0-9a-fA-F]{4}_)");
 
     /**
      * Target output stream.
@@ -63,6 +66,22 @@ class Writer {
      */
     Writer appendEscaped(String s) throws IOException {
         return append(s, true);
+    }
+
+    /**
+     * Append the text of a cell string with XML escaping. The underscore of text
+     * looking like an "_xHHHH_" character escape is itself escaped, so that it is
+     * not read back as another character.
+     *
+     * @param s String.
+     * @return This writer.
+     * @throws IOException If an I/O error occurs.
+     */
+    Writer appendCellText(String s) throws IOException {
+        if (s.contains("_x")) {
+            s = XSTRING_ESCAPE.matcher(s).replaceAll("_x005F_");
+        }
+        return appendEscaped(s);
     }
 
     /**
