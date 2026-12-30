@@ -563,7 +563,9 @@ public class Workbook implements Closeable {
         synchronized (worksheets) {
             // If the worksheet name already exists, append a number
             int number = 1;
-            Set<String> names = worksheets.stream().map(Worksheet::getName).collect(Collectors.toSet());
+            // Excel compares worksheet names without regard to case
+            Set<String> names = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+            worksheets.forEach(w -> names.add(w.getName()));
             while (names.contains(sheetName)) {
                 String suffix = String.format(Locale.ROOT, "_%d", number);
                 if (sheetName.length() + suffix.length() > 31) {

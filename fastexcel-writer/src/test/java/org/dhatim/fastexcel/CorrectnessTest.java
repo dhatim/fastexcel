@@ -100,6 +100,15 @@ class CorrectnessTest {
     }
 
     @Test
+    void worksheetNamesAreUniqueIgnoringCase() throws Exception {
+        writeWorkbook(wb -> {
+            wb.newWorksheet("Data");
+            assertThat(wb.newWorksheet("data").getName()).isEqualTo("data_1");
+            assertThat(wb.newWorksheet("DATA").getName()).isEqualTo("DATA_1_2");
+        });
+    }
+
+    @Test
     void worksheetsWithSameNames() throws Exception {
         writeWorkbook(wb -> {
             Worksheet ws = wb.newWorksheet("01234567890123456789012345678901");
