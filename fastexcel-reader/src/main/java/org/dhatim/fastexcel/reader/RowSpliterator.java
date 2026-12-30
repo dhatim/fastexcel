@@ -190,6 +190,9 @@ class RowSpliterator implements Spliterator<Row> {
         while (r.goTo(() -> r.isStartElement("v") || r.isEndElement("c") || r.isStartElement("f"))) {
             if ("v".equals(r.getLocalName())) {
                 rawValue = r.getValueUntilEndElement("v");
+                if ("str".equals(type)) {
+                    rawValue = XString.decode(rawValue);
+                }
                 try {
                     value = "".equals(rawValue) ? null : parser.apply(rawValue);
                 } catch (ExcelReaderException e) {
@@ -348,7 +351,7 @@ class RowSpliterator implements Spliterator<Row> {
         String rawValue = null;
         while (r.goTo(() -> r.isStartElement("is") || r.isEndElement("c") || r.isStartElement("f"))) {
             if ("is".equals(r.getLocalName())) {
-                rawValue = r.getValueUntilEndElement("is");
+                rawValue = XString.decode(r.getValueUntilEndElement("is"));
                 value = rawValue;
             } else if ("f".equals(r.getLocalName())) {
                 formula = r.getValueUntilEndElement("f");

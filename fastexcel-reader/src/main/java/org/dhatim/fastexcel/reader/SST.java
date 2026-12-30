@@ -47,7 +47,7 @@ class SST {
                     || reader.isStartElement("rPh")
                     || reader.isEndElement("si"))) {
                 if (reader.isStartElement("t")) {
-                    sb.append(reader.getValueUntilEndElement("t"));
+                    sb.append(XString.decode(reader.getValueUntilEndElement("t")));
                 } else if (reader.isEndElement("si")) {
                     break;
                 } else if (reader.isStartElement("rPh")) {

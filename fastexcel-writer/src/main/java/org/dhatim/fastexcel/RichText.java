@@ -91,7 +91,7 @@ public final class RichText {
                 w.append("</rPr>");
             }
             // xml:space="preserve" so leading/trailing whitespace and newlines survive.
-            w.append("<t xml:space=\"preserve\">").appendEscaped(text).append("</t></r>");
+            w.append("<t xml:space=\"preserve\">").appendCellText(text).append("</t></r>");
         }
     }
 
