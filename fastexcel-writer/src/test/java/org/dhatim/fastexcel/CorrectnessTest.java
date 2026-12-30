@@ -782,6 +782,30 @@ class CorrectnessTest {
     }
 
     @Test
+    void testConditionalFormatCodeWithSpecialCharacters(@TempDir Path directory) throws Exception {
+        // Test for GitHub issue #663: format codes in conditional formats (dxfs) should be XML-escaped too
+        Path file = directory.resolve("conditional-format.xlsx");
+        writeWorkbook(wb -> {
+            Worksheet ws = wb.newWorksheet("Sheet1");
+            ws.value(0, 0, 1234.5);
+            ws.range(0, 0, 0, 0).style()
+                .format("#,##0.00 \"<units>\"")
+                .set(new ConditionalFormattingExpressionRule("$A$1>1000", false));
+        }, file.toString());
+
+        try (ZipFile workbook = new ZipFile(file.toFile())) {
+            String styles = readPart(workbook, "xl/styles.xml");
+
+            // The dxf copy of the format code must be escaped exactly like the numFmts copy is since #472
+            int dxfStart = styles.indexOf("<dxf>");
+            assertThat(dxfStart).isGreaterThanOrEqualTo(0);
+            String dxf = styles.substring(dxfStart, styles.indexOf("</dxf>"));
+            assertThat(dxf).contains("formatCode=\"#,##0.00 &quot;&lt;units&gt;&quot;\"/>");
+            assertThat(dxf).doesNotContain("<units>");
+        }
+    }
+
+    @Test
     void stringCellsKeepEdgeWhitespace(@TempDir Path directory) throws Exception {
         Path file = directory.resolve("whitespace.xlsx");
         writeWorkbook(wb -> {
