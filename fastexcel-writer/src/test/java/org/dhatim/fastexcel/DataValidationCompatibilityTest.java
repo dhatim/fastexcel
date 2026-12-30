@@ -1,16 +1,49 @@
 package org.dhatim.fastexcel;
 
+import org.apache.poi.ss.usermodel.DataValidation.ErrorStyle;
 import org.apache.poi.xssf.usermodel.XSSFDataValidation;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.ResourceLock;
+import org.junit.jupiter.api.parallel.Resources;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.util.Locale;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 class DataValidationCompatibilityTest {
+
+    @Test
+    @ResourceLock(Resources.LOCALE)
+    void errorStylesRoundTripWithTurkishDefaultLocale() throws Exception {
+        ByteArrayOutputStream output = new ByteArrayOutputStream();
+        Locale original = Locale.getDefault();
+        Locale display = Locale.getDefault(Locale.Category.DISPLAY);
+        Locale format = Locale.getDefault(Locale.Category.FORMAT);
+        try {
+            Locale.setDefault(Locale.forLanguageTag("tr-TR"));
+            try (Workbook workbook = new Workbook(output, "Test", "1.0")) {
+                Worksheet sheet = workbook.newWorksheet("Sheet1");
+                sheet.range(0, 0, 1, 0).validateWithFormula("ISNUMBER(A1)");
+                sheet.range(0, 1, 1, 1).validateWithFormula("ISNUMBER(B1)")
+                        .errorStyle(DataValidationErrorStyle.WARNING);
+            }
+        } finally {
+            Locale.setDefault(original);
+            Locale.setDefault(Locale.Category.DISPLAY, display);
+            Locale.setDefault(Locale.Category.FORMAT, format);
+        }
+
+        try (XSSFWorkbook workbook = new XSSFWorkbook(new ByteArrayInputStream(output.toByteArray()))) {
+            assertThat(workbook.getSheetAt(0).getDataValidations())
+                    .extracting(XSSFDataValidation::getErrorStyle)
+                    .containsExactlyInAnyOrder(ErrorStyle.INFO, ErrorStyle.WARNING);
+        }
+    }
 
     @ParameterizedTest
     @CsvSource({"list, true", "list, false", "listFormula, true", "listFormula, false",
