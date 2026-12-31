@@ -121,6 +121,45 @@ class PoiCompatibilityTest {
 
 
     @Test
+    void equalHyperlinksInSeveralCells() throws Exception {
+        String link = "https://github.com/dhatim/fastexcel";
+        HyperLink reused = HyperLink.internal("Sheet1!A1", "top");
+        byte[] data = writeWorkbook(wb -> {
+            Worksheet ws = wb.newWorksheet("Sheet1");
+            ws.hyperlink(0, 0, new HyperLink(link, "fastexcel"));
+            ws.hyperlink(1, 0, new HyperLink(link, "fastexcel"));
+            ws.hyperlink(2, 0, reused);
+            ws.range(3, 0, 3, 1).setHyperlink(reused);
+        });
+
+        try (XSSFWorkbook xwb = new XSSFWorkbook(new ByteArrayInputStream(data))) {
+            XSSFSheet xws = xwb.getSheetAt(0);
+            assertThat(xws.getHyperlinkList()).extracting(XSSFHyperlink::getCellRef)
+                    .containsExactly("A1", "A2", "A3", "A4:B4");
+            assertThat(xws.getHyperlink(0, 0).getAddress()).isEqualTo(link);
+            assertThat(xws.getHyperlink(1, 0).getAddress()).isEqualTo(link);
+            assertThat(xws.getHyperlink(2, 0).getLocation()).isEqualTo("Sheet1!A1");
+            assertThat(xws.getHyperlink(3, 0).getLocation()).isEqualTo("Sheet1!A1");
+        }
+    }
+
+    @Test
+    void hyperlinkSetAgainOnACellReplacesTheFirst() throws Exception {
+        byte[] data = writeWorkbook(wb -> {
+            Worksheet ws = wb.newWorksheet("Sheet1");
+            ws.hyperlink(0, 0, new HyperLink("https://github.com/dhatim", "dhatim"));
+            ws.hyperlink(0, 0, new HyperLink("https://github.com/dhatim/fastexcel", "fastexcel"));
+        });
+
+        try (XSSFWorkbook xwb = new XSSFWorkbook(new ByteArrayInputStream(data))) {
+            XSSFSheet xws = xwb.getSheetAt(0);
+            assertThat(xws.getRow(0).getCell(0).getStringCellValue()).isEqualTo("fastexcel");
+            assertThat(xws.getHyperlinkList()).extracting(XSSFHyperlink::getAddress)
+                    .containsExactly("https://github.com/dhatim/fastexcel");
+        }
+    }
+
+    @Test
     void multipleWorksheets() throws Exception {
         int numWs = 10;
         int numRows = 5000;

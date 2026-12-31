@@ -281,7 +281,10 @@ public class Worksheet implements Closeable {
      */
     private Map<String, Range> namedRanges = new LinkedHashMap<>();
 
-    private Map<HyperLink, Ref> hyperlinkRanges = new LinkedHashMap<>();
+    /**
+     * Hyperlinks by the cell or range they are set on.
+     */
+    private Map<Ref, HyperLink> hyperlinkRanges = new LinkedHashMap<>();
 
     /**
      * Relationship ID for the drawing element (for pictures).
@@ -1066,10 +1069,10 @@ public class Worksheet implements Closeable {
         }
         if (!hyperlinkRanges.isEmpty()) {
             writer.append("<hyperlinks>");
-            for (Map.Entry<HyperLink, Ref> hr : hyperlinkRanges.entrySet()) {
-                HyperLink hyperLink = hr.getKey();
+            for (Map.Entry<Ref, HyperLink> hr : hyperlinkRanges.entrySet()) {
+                HyperLink hyperLink = hr.getValue();
                 writer.append("<hyperlink ");
-                Ref ref = hr.getValue();
+                Ref ref = hr.getKey();
                 writer.append("ref=\"" + ref.toString()+"\" ");
                 if (hyperLink.getHyperLinkType().equals(HyperLinkType.EXTERNAL)) {
                     String rId = relationships.setHyperLinkRels(hyperLink.getLinkStr(), "External");
@@ -1679,7 +1682,7 @@ public class Worksheet implements Closeable {
     }
 
     void addHyperlink(Ref ref, HyperLink hyperLink) {
-        this.hyperlinkRanges.put(hyperLink, ref);
+        this.hyperlinkRanges.put(ref, hyperLink);
     }
 
 
