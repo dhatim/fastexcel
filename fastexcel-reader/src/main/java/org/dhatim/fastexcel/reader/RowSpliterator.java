@@ -36,6 +36,9 @@ import javax.xml.stream.XMLStreamException;
 
 class RowSpliterator implements Spliterator<Row> {
 
+    private static final int MAX_ROWS = 1_048_576;
+    private static final int MAX_COLS = 16_384;
+
     private final SimpleXmlReader r;
     private final ReadableWorkbook workbook;
     private final Sheet sheet;
@@ -248,51 +251,70 @@ class RowSpliterator implements Spliterator<Row> {
     }
 
     /**
-     * @see <a href="https://github.com/qax-os/excelize/blob/master/cell.go">here</a>
+     * Copies the base formula and shifts its cell references. Everything else is kept as is, even when it looks like
+     * a reference: strings, sheet names, table columns, functions such as LOG10 and defined names such as RATE2024.
      */
     private String parseSharedFormula(Integer dCol, Integer dRow, String baseFormula) {
         StringBuilder res = new StringBuilder();
         int start = 0;
-        boolean stringLiteral = false;
-        for (int end = 0; end < baseFormula.length(); end++) {
-            char c = baseFormula.charAt(end);
-            if ('"' == c) {
-                stringLiteral = !stringLiteral;
+        while (start < baseFormula.length()) {
+            int end = findTokenEnd(baseFormula, start);
+            if (isCellReference(baseFormula, start, end)) {
+                res.append(shiftCell(baseFormula.substring(start, end), dCol, dRow));
+            } else {
+                res.append(baseFormula, start, end);
             }
-            if (stringLiteral) {
-                continue;// Skip characters in quotes
-            }
-            if (c >= 'A' && c <= 'Z' || c == '$') {
-
-                res.append(baseFormula.substring(start, end));
-                start = end;
-                end++;
-                boolean foundNum = false;
-                for (; end < baseFormula.length(); end++) {
-                    char idc = baseFormula.charAt(end);
-                    if (idc >= '0' && idc <= '9' || idc == '$') {
-                        foundNum = true;
-                    } else if (idc >= 'A' && idc <= 'Z') {
-                        if (foundNum) {
-                            break;
-                        }
-                    } else {
-                        break;
-                    }
-                }
-                if (foundNum) {
-                    String cellID = baseFormula.substring(start, end);
-                    res.append(shiftCell(cellID, dCol, dRow));
-                    start = end;
-                }
-            }
+            start = end;
         }
-
-        if (start < baseFormula.length()) {
-            res.append(baseFormula.substring(start));
-        }
-
         return res.toString();
+    }
+
+    private static int findTokenEnd(String formula, int start) {
+        char first = formula.charAt(start);
+        int end = start + 1;
+        if (first == '"' || first == '\'') {
+            // String or quoted sheet name. A doubled quote inside it ends this token and starts the next one.
+            end = formula.indexOf(first, end) + 1;
+            return end == 0 ? formula.length() : end;
+        }
+        if (first == '[') {
+            // Table column or workbook index. A single quote escapes the next character.
+            while (end < formula.length() && formula.charAt(end) != ']') {
+                end += formula.charAt(end) == '\'' ? 2 : 1;
+            }
+            return Math.min(end + 1, formula.length());
+        }
+        if (isNamePart(first)) {
+            while (end < formula.length() && isNamePart(formula.charAt(end))) {
+                end++;
+            }
+        }
+        return end;
+    }
+
+    private static boolean isNamePart(char c) {
+        // All operators and separators are ASCII characters
+        return c > 127 || Character.isLetterOrDigit(c) || "$_.\\?".indexOf(c) >= 0;
+    }
+
+    private static boolean isCellReference(String formula, int start, int end) {
+        if (end < formula.length() && (formula.charAt(end) == '(' || formula.charAt(end) == '!')) {
+            return false; // function or sheet name
+        }
+        int pos = formula.charAt(start) == '$' ? start + 1 : start;
+        int col = 0;
+        for (; pos < end && col <= MAX_COLS && formula.charAt(pos) >= 'A' && formula.charAt(pos) <= 'Z'; pos++) {
+            col = col * 26 + formula.charAt(pos) - 'A' + 1;
+        }
+        if (pos < end && formula.charAt(pos) == '$') {
+            pos++;
+        }
+        int row = 0;
+        for (; pos < end && row <= MAX_ROWS && formula.charAt(pos) >= '0' && formula.charAt(pos) <= '9'; pos++) {
+            row = row * 10 + formula.charAt(pos) - '0';
+        }
+        // Beyond the last column or row it is a defined name, such as XFE1
+        return pos == end && col > 0 && col <= MAX_COLS && row > 0 && row <= MAX_ROWS;
     }
 
     /**
