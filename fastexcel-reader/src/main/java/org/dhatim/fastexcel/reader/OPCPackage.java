@@ -78,7 +78,8 @@ class OPCPackage implements AutoCloseable {
         try {
             this.zip = zip;
             this.parts = extractPartEntriesFromContentTypes();
-            if (withFormat) {
+            // the styles part is optional
+            if (withFormat && parts.style != null) {
                 this.formatIdList = extractFormat(parts.style);
             } else {
                 this.formatIdList = Collections.emptyList();
@@ -142,7 +143,13 @@ class OPCPackage implements AutoCloseable {
         try (SimpleXmlReader reader = new SimpleXmlReader(factory, getRequiredEntryContent(styleXml))) {
             AtomicBoolean insideCellXfs = new AtomicBoolean(false);
             while (reader.goTo(() -> reader.isStartElement("numFmt") || reader.isStartElement("xf") ||
-                    reader.isStartElement("cellXfs") || reader.isEndElement("cellXfs"))) {
+                    reader.isStartElement("cellXfs") || reader.isEndElement("cellXfs") ||
+                    reader.isStartElement("dxfs"))) {
+                if (reader.isStartElement("dxfs")) {
+                    // conditional formats have their own numFmt ids, which can clash with the cell ones
+                    reader.skipElement();
+                    continue;
+                }
                 if (reader.isStartElement("cellXfs")) {
                     insideCellXfs.set(true);
                 } else if (reader.isEndElement("cellXfs")) {
