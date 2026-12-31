@@ -539,6 +539,20 @@ class PoiCompatibilityTest {
         }
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"AND(A1>=1,A1<=10)", "A1<>\"R&D\"", "LEN(A1&B1)<20"})
+    void customValidationPreservesFormulaWithXmlCharacters(String formula) throws IOException {
+        byte[] data = writeWorkbook(wb -> {
+            Worksheet sheet = wb.newWorksheet("Entry");
+            sheet.range(0, 0, 5, 0).validateWithFormula(formula);
+        });
+
+        try (XSSFWorkbook workbook = new XSSFWorkbook(new ByteArrayInputStream(data))) {
+            assertThat(workbook.getSheetAt(0).getDataValidations()).singleElement().satisfies(validation ->
+                    assertThat(validation.getValidationConstraint().getFormula1()).isEqualTo(formula));
+        }
+    }
+
     @Test
     void canHideSheet() throws IOException {
 
