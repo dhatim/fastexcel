@@ -836,6 +836,40 @@ class CorrectnessTest {
     }
 
     @Test
+    void flushMakesTheLastWrittenRowInaccessible() throws Exception {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        try (Workbook wb = new Workbook(out, "Test", "1.0")) {
+            Worksheet ws = wb.newWorksheet("Sheet 1");
+            ws.flush();
+            ws.value(0, 0, "first");
+            ws.flush();
+            ws.flush();
+            assertThrows(IllegalStateException.class, () -> ws.value(0, 1, "late"));
+            assertThrows(IllegalStateException.class, () -> ws.value(0, 0));
+            ws.value(1, 0, "next");
+        }
+        try (ZipFile zip = zipOf(out.toByteArray())) {
+            String sheet = readPart(zip, "xl/worksheets/sheet1.xml");
+            assertThat(sheet).containsOnlyOnce("<row r=\"1\"").containsOnlyOnce("<row r=\"2\"");
+        }
+    }
+
+    @Test
+    void removingRowMetadataCannotReopenFlushedRows() throws Exception {
+        try (Workbook wb = new Workbook(new ByteArrayOutputStream(), "Test", "1.0")) {
+            Worksheet ws = wb.newWorksheet("Sheet 1");
+            ws.value(0, 0, "first");
+            ws.hideRow(7);
+            ws.flush();
+            ws.showRow(7);
+            ws.flush();
+            assertThrows(IllegalStateException.class, () -> ws.value(0, 1, "late"));
+            assertThrows(IllegalStateException.class, () -> ws.value(7, 0, "late"));
+            ws.value(8, 0, "next");
+        }
+    }
+
+    @Test
     void flushWritesPlainRowsOnce() throws Exception {
         byte[] bytes = writeWorkbook(wb -> {
             Worksheet ws = wb.newWorksheet("Sheet 1");

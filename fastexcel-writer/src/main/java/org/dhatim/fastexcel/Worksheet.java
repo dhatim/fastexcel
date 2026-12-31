@@ -296,15 +296,9 @@ public class Worksheet implements Closeable {
     private Writer writer;
 
     /**
-     * Number of rows written to {@link #writer}.
-     * Those rows are set to null in {@link #rows}
+     * First writable row index. Rows below this index have already been flushed.
      */
     private int flushedRows = 0;
-
-    /**
-     * Whether the row at index {@link #flushedRows} has already been written to {@link #writer}.
-     */
-    private boolean lastFlushedRowWritten = false;
 
     private String tabColor;
 
@@ -1250,30 +1244,21 @@ public class Worksheet implements Closeable {
         final int maxCollapsedRow = collapsedRows.stream().mapToInt(a -> a).max().orElse(0);
         final int maxGroupRow = groupRows.getMaxNoZeroIndex();
         final int maxRow = Math.max(nbRows, Math.max(maxGroupRow, Math.max(maxHideRow, maxCollapsedRow)) + 1);
-        boolean lastRowWritten = false;
         for (int r = flushedRows; r < maxRow; ++r) {
             boolean notEmptyRow = r < rows.size();
             Cell[] row = notEmptyRow ? rows.get(r) : null;
             boolean isHidden = hiddenRows.contains(r);
             byte groupLevel = groupRows.get(r);
             boolean isCollapsed = collapsedRows.contains(r);
-            // The last row of the previous flush is visited again. If it was already written, only
-            // new cells justify writing it again: its hidden, group and collapsed attributes alone
-            // would add a duplicate <row> element.
-            boolean alreadyWritten = r == flushedRows && lastFlushedRowWritten;
-            lastRowWritten = alreadyWritten;
-            if (row != null || (!alreadyWritten && (isHidden || isCollapsed || groupLevel != 0))) {
+            if (row != null || isHidden || isCollapsed || groupLevel != 0) {
                 writeRow(writer, r, isHidden, isCollapsed, groupLevel,
                         rowHeights.get(r), row);
-                lastRowWritten = true;
+                flushedRows = r + 1;
             }
             if (notEmptyRow) {
                 rows.set(r, null); // free flushed row data
             }
         }
-        flushedRows = maxRow - 1;
-        lastFlushedRowWritten = lastRowWritten;
-
 
         writer.flush();
     }
