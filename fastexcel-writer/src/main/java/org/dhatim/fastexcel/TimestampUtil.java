@@ -69,7 +69,8 @@ public final class TimestampUtil {
      * @return Serial number value.
      */
     public static Double convertDate(Date date) {
-        return convertDate(date.toInstant().atZone(ZoneId.systemDefault()).toLocalDateTime());
+        // JDBC Date and Time do not support toInstant().
+        return convertDate(LocalDateTime.ofInstant(Instant.ofEpochMilli(date.getTime()), ZoneId.systemDefault()));
     }
 
     /**
