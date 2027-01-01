@@ -23,7 +23,7 @@ import java.util.Map;
 import java.util.Map.Entry;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
-import java.util.function.Function;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Thread-safe cache for shared styles. Check out
@@ -39,6 +39,13 @@ final class StyleCache {
     private final ConcurrentMap<Integer, Style> styleIndexToStyle = new ConcurrentHashMap<>();
     private final ConcurrentMap<DifferentialFormat, Integer> dxfs = new ConcurrentHashMap<>();
 
+    private final AtomicInteger nextValueFormattingIndex = new AtomicInteger(165);
+    private final AtomicInteger nextFontIndex = new AtomicInteger();
+    private final AtomicInteger nextFillIndex = new AtomicInteger();
+    private final AtomicInteger nextBorderIndex = new AtomicInteger();
+    private final AtomicInteger nextStyleIndex = new AtomicInteger();
+    private final AtomicInteger nextDxfIndex = new AtomicInteger();
+
     /**
      * Default constructor. Pre-cache Excel-reserved stuff.
      */
@@ -53,37 +60,23 @@ final class StyleCache {
      * @param <T> Type of the cached objects.
      * @param cache Cache instance.
      * @param t Object being cached.
-     * @param indexFunction Function to compute the index of the newly cached
-     * object.
+     * @param nextIndex Index given to the next newly cached object.
      * @return Index of the cached object.
      */
-    private static <T> int cacheStuff(ConcurrentMap<T, Integer> cache, T t, Function<T, Integer> indexFunction) {
-        return cache.computeIfAbsent(t, indexFunction);
+    private static <T> int cacheStuff(ConcurrentMap<T, Integer> cache, T t, AtomicInteger nextIndex) {
+        return cache.computeIfAbsent(t, k -> nextIndex.getAndIncrement());
     }
 
     /**
      * Cache a style and maintain reverse index for O(1) lookup.
      *
      * @param style Style to cache.
-     * @param indexFunction Function to compute the index of the newly cached style.
      * @return Index of the cached style.
      */
-    private int cacheStyle(Style style, Function<Style, Integer> indexFunction) {
-        Integer index = styles.computeIfAbsent(style, indexFunction);
+    private int cacheStyle(Style style) {
+        int index = cacheStuff(styles, style, nextStyleIndex);
         styleIndexToStyle.putIfAbsent(index, style);
         return index;
-    }
-
-    /**
-     * Caching method returning zero-based indexes.
-     *
-     * @param <T> Type of the cached objects.
-     * @param cache Cache instance.
-     * @param t Object being cached.
-     * @return Index of the cached object.
-     */
-    private static <T> int cacheStuff(ConcurrentMap<T, Integer> cache, T t) {
-        return cacheStuff(cache, t, k -> cache.size());
     }
 
     /**
@@ -96,7 +89,7 @@ final class StyleCache {
         if (s == null) {
             return 0;
         }
-        return cacheStuff(valueFormattings, s, k -> valueFormattings.size() + 165);
+        return cacheStuff(valueFormattings, s, nextValueFormattingIndex);
     }
 
     /**
@@ -106,7 +99,7 @@ final class StyleCache {
      * @return Index of the cached font.
      */
     int cacheFont(Font f) {
-        return cacheStuff(fonts, f);
+        return cacheStuff(fonts, f, nextFontIndex);
     }
 
     /**
@@ -116,7 +109,7 @@ final class StyleCache {
      * @return Index of the cached fill pattern.
      */
     int cacheFill(Fill f) {
-        return cacheStuff(fills, f);
+        return cacheStuff(fills, f, nextFillIndex);
     }
 
     /**
@@ -126,7 +119,7 @@ final class StyleCache {
      * @return Index of the cached border.
      */
     int cacheBorder(Border b) {
-        return cacheStuff(borders, b);
+        return cacheStuff(borders, b, nextBorderIndex);
     }
 
     /**
@@ -136,18 +129,20 @@ final class StyleCache {
      * @return Index of the cached fill pattern.
      */
     int cacheDxf(DifferentialFormat f) {
-        return cacheStuff(dxfs, f);
+        return cacheStuff(dxfs, f, nextDxfIndex);
     }
 
     int mergeAndCacheStyle(int currentStyle, String numberingFormat, Font font, Fill fill, Border border, Alignment alignment, Protection protection) {
         Style original = styleIndexToStyle.get(currentStyle);
         Style s = new Style(original, cacheValueFormatting(numberingFormat), cacheFont(font), cacheFill(fill), cacheBorder(border), alignment, protection);
-        return cacheStyle(s, k -> styles.size());
+        return cacheStyle(s);
     }
 
     void replaceDefaultFont(Font font) {
         fonts.entrySet().removeIf(entry->entry.getValue()==0);
         fonts.putIfAbsent(font,0);
+        // The map is one entry smaller if the font was already cached
+        nextFontIndex.set(fonts.size());
     }
 
     /**
