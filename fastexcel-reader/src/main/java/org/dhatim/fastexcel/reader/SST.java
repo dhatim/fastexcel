@@ -42,19 +42,26 @@ class SST {
                 throw new ExcelReaderException("Shared string index " + index
                         + " exceeds shared string table size " + values.size());
             }
-            StringBuilder sb = new StringBuilder();
-            while (reader.goTo(() -> reader.isStartElement("t")
-                    || reader.isStartElement("rPh")
-                    || reader.isEndElement("si"))) {
-                if (reader.isStartElement("t")) {
-                    sb.append(reader.getValueUntilEndElement("t"));
-                } else if (reader.isEndElement("si")) {
-                    break;
-                } else if (reader.isStartElement("rPh")) {
-                    reader.goTo(() -> reader.isEndElement("rPh"));
-                }
-            }
-            values.add(sb.toString());
+            values.add(readStringItem(reader));
         }
+    }
+
+    // Shared strings (si) and inline strings (is) use the same rich text structure.
+    static String readStringItem(SimpleXmlReader reader) throws XMLStreamException {
+        String endElement = reader.getLocalName();
+        StringBuilder sb = new StringBuilder();
+        while (reader.goTo(() -> reader.isStartElement("t")
+                || reader.isStartElement("rPh")
+                || reader.isEndElement(endElement))) {
+            if (reader.isEndElement(endElement)) {
+                break;
+            }
+            if (reader.isStartElement("rPh")) {
+                reader.skipElement();
+            } else {
+                sb.append(reader.getValueUntilEndElement("t"));
+            }
+        }
+        return sb.toString();
     }
 }
