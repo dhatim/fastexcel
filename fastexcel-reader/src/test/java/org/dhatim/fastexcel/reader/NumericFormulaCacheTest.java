@@ -11,6 +11,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDateTime;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
@@ -71,6 +72,14 @@ class NumericFormulaCacheTest {
         assertThat(row.getCell(0).getRawValue()).isEqualTo(literal);
     }
 
+    @Test
+    void readsDateFromNumericFormulaCache() throws IOException {
+        Row row = read(cell("n", "<f>E3+0.5</f><v>30.5</v>"), false);
+        LocalDateTime expected = LocalDateTime.of(1900, 1, 30, 12, 0);
+        assertEquals(expected, row.getCell(0).asDate());
+        assertThat(row.getCellAsDate(0)).contains(expected);
+    }
+
     @ParameterizedTest
     @CsvSource({"str, 30", "b, 1", "e, #DIV/0!"})
     void rejectsNonNumericFormulaCaches(String type, String literal) throws IOException {
@@ -82,6 +91,8 @@ class NumericFormulaCacheTest {
         assertThat(cell.getValue()).isNotInstanceOf(BigDecimal.class);
         assertThrows(ExcelReaderException.class, cell::asNumber);
         assertThrows(ExcelReaderException.class, () -> row.getCellAsNumber(0));
+        assertThrows(ExcelReaderException.class, cell::asDate);
+        assertThrows(ExcelReaderException.class, () -> row.getCellAsDate(0));
     }
 
     @ParameterizedTest
@@ -94,6 +105,8 @@ class NumericFormulaCacheTest {
         assertThat(cell.getValue()).isNull();
         assertThrows(ExcelReaderException.class, cell::asNumber);
         assertThrows(ExcelReaderException.class, () -> row.getCellAsNumber(0));
+        assertThrows(ExcelReaderException.class, cell::asDate);
+        assertThrows(ExcelReaderException.class, () -> row.getCellAsDate(0));
     }
 
     @Test
@@ -107,6 +120,7 @@ class NumericFormulaCacheTest {
         assertThat(empty.getCell(0).asNumber()).isNull();
         assertThat(empty.getCellAsNumber(0)).isEmpty();
         assertThat(empty.getCellAsNumber(1)).isEmpty();
+        assertThat(empty.getCellAsDate(0)).isEmpty();
     }
 
     @Test
@@ -122,6 +136,8 @@ class NumericFormulaCacheTest {
         assertThat(row.getCell(0).getRawValue()).isEqualTo("invalid");
         assertThrows(ExcelReaderException.class, () -> row.getCell(0).asNumber());
         assertThrows(ExcelReaderException.class, () -> row.getCellAsNumber(0));
+        assertThrows(ExcelReaderException.class, row.getCell(0)::asDate);
+        assertThrows(ExcelReaderException.class, () -> row.getCellAsDate(0));
     }
 
     @Test
