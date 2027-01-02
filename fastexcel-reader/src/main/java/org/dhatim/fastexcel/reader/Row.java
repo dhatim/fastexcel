@@ -114,6 +114,15 @@ public class Row implements Iterable<Cell> {
         return getOptionalCell(cellIndex).map(Cell::asDate);
     }
 
+    /**
+     * Reads a number or a cached numeric formula result without evaluating the formula.
+     *
+     * @param cellIndex zero-based column index
+     * @return the number, or an empty optional for a missing or {@link CellType#EMPTY} cell
+     * @throws ExcelReaderException if the cell contains a non-numeric value or a formula
+     *         without a cached numeric result
+     * @see Cell#asNumber()
+     */
     public Optional<BigDecimal> getCellAsNumber(int cellIndex) {
         return getOptionalCell(cellIndex).map(Cell::asNumber);
     }

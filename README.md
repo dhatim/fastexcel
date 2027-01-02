@@ -436,6 +436,21 @@ row.forEach(cell -> {
 });
 ```
 
+`row.getCellAsNumber(0)` returns an empty `Optional` if the cell in column A
+is missing or has type `EMPTY`. For a text cell, it throws
+`ExcelReaderException` before `orElse` runs. If the column mixes numbers and
+labels, keep only the values stored as `BigDecimal`.
+
+```java
+Optional<BigDecimal> number = row.getOptionalCell(0)
+    .map(Cell::getValue)
+    .filter(BigDecimal.class::isInstance)
+    .map(BigDecimal.class::cast);
+```
+
+This also reads cached numeric formula results. It does not evaluate
+formulas or convert text such as `"42"` to a number.
+
 By default, format information is not read.  To include it, call a `ReadableWorkbook` constructor that takes `ReadingOptions`:
 
 ```java
